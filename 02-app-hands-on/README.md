@@ -7,13 +7,9 @@
 - [2.2 Bookshelf 만들기](#22-bookshelf-만들기)
 - [2.3 Copilot에게 내 문서 질문하기](#23-copilot에게-내-문서-질문하기)
 - [2.4 Tool 연동하기](#24-tool-연동하기)
-- [2.5 Task로 연구 계획 세우기](#25-task로-연구-계획-세우기)
-- [2.6 Purpose 정의하기](#26-purpose-정의하기)
-- [2.7 Agent 만들고 활용하기](#27-agent-만들고-활용하기)
-- [2.8 Task에 Agent 할당하기](#28-task에-agent-할당하기)
-- [2.9 Discovery Engine 실행](#29-discovery-engine-실행)
-- [2.10 Notebook에 결과 기록하기](#210-notebook에-결과-기록하기)
-- [2.11 체크리스트](#211-체크리스트)
+- [2.5 Agent 만들고 활용하기](#25-agent-만들고-활용하기)
+- [2.6 Session에 Agent 할당하기](#26-session에-agent-할당하기)
+- [2.7 체크리스트](#27-체크리스트)
 - [참고 자료](#참고-자료)
 
 ---
@@ -22,18 +18,16 @@
 
 이 섹션에서는 [섹션 1](../01-app-setup/)에서 준비한 Workspace에서 Discovery의 핵심 기능을 순서대로 체험합니다. 소요 시간은 약 30~45분입니다.
 
-**진행 흐름**: Bookshelf(2.2~2.3) → Tool(2.4) → Task(2.5) → Purpose(2.6) → Agent(2.7~2.8) → Engine(2.9) → Notebook(2.10)
+**진행 흐름**: 화면 이해(2.1) → Bookshelf(2.2~2.3) → Tool(2.4) → Agent(2.5~2.6)
 
-| 개념 | 설명 |
-|------|------|
-| **Workspace** | 프로젝트의 기반이 되는 임의의 폴더. 모든 상태는 `.discovery/`에 저장됩니다 |
-| **Bookshelf** 📚 | PDF, Markdown, Office, 코드를 인덱싱해 시맨틱·키워드·그래프 검색과 인용 기반 답변을 제공하는 지식 베이스 |
-| **Tools** 🔧 | PubMed, arXiv 등 MCP 서버를 연결해 Copilot과 Agent가 호출할 수 있게 하는 외부 기능 |
-| **Tasks** 📋 | 의존성과 상태를 가진 작업 그래프(DAG) |
-| **Purpose** 🎯 | Task를 정렬하는 목표(최종 상태)와 달성 여부를 판단하는 Outcome |
-| **Agents** 🤖 | 역할, 지침, 사용할 Tool 범위가 정의된 작업 수행자 |
-| **Engines** 🛞 | 여러 단계를 자율적으로 수행하는 장기 실행 에이전트 |
-| **Notebooks** 📓 | 발견, 결정, 가설을 기록하고 발행하는 연구 문서 |
+| 개념 | 설명 | 예시 |
+|------|------|------|
+| **Workspace** | 프로젝트의 기반이 되는 임의의 폴더. 설정과 상태는 모두 `.discovery/`에 저장되어 폴더째 공유·버전 관리할 수 있습니다 | `~/research/protein-design` 폴더를 열면 그 자체가 하나의 Discovery 프로젝트 |
+| **Bookshelf** 📚 | PDF, Markdown, Office, 코드를 인덱싱해 시맨틱·키워드·그래프 검색과 인용(Citation) 기반 답변을 제공하는 프로젝트 로컬 지식 베이스 | 논문 PDF 3편을 넣고 "세 논문의 공통 결론은?"이라고 질문 |
+| **Tools** 🔧 | PubMed, arXiv 등 MCP 서버나 Skill을 연결해 Copilot과 Agent가 호출할 수 있게 하는 외부 기능 | arXiv MCP 서버로 최신 논문 검색 |
+| **Agents** 🤖 | 역할, 지침, 사용할 Tool 범위가 정의된 작업 수행자(`*.agent.md`) | "문헌 리뷰어" 에이전트: Bookshelf와 arXiv만 사용, 항상 출처 표기 |
+
+**한눈에 보는 관계**: *Bookshelf(지식)*와 *Tools(기능)*를 *Agent(역할)*에게 부여하고, Session에서 Agent에게 작업을 맡깁니다.
 
 ---
 
@@ -44,12 +38,8 @@
 | 패널 | 설명 |
 |------|------|
 | **Project** | 현재 프로젝트 범위의 파일 자산 (탐색기 형태) |
-| **Lab Notebooks** | Jupyter, Markdown, Team Wiki 노트북 생성·관리 |
 | **Bookshelf** | 프로젝트 로컬 GraphRAG 기반 지식 베이스 |
 | **Tools** | 기본 제공 및 직접 추가한 도구 목록 |
-| **Tasks** | Engine이 목표를 분해해 만든 계층형 작업 목록 |
-| **Purpose** | Task를 정렬하는 선택적 목표(최종 상태) |
-| **Engines** | 기본 제공: *Mission Control*, *Generic Copilot* (둘 다 `copilot-cli` 사용) |
 | **Agents** | 업무를 맡길 에이전트 (기본 범용 에이전트 제공) |
 | **Dependencies** | 실행에 필요한 구성 요소 상태 |
 
@@ -64,41 +54,53 @@
 
 ## 2.2 Bookshelf 만들기
 
+BookShelf 는 Microsoft Discovery 에서 사용하는 GraphRAG 기반의 프로젝트 로컬 지식베이스 입니다.
+
+Discovery 는 Research 지원을 위해 다음과 같은 핵심 기능을 지원합니다.
+
+* 인덱싱 : PDF, Markdown, Office 문서, 코드 등을 수집(Ingestion: Files/Folder/URL/Workspace)해서 인덱싱합니다.
+* 검색 : Semantic, Keyword, Graph Search 를 지원합니다.
+* 인용 기반 답변 : Copilot 이 문서를 근거로 Citation(출처)을 표시하도록 합니다.
+
+**GraphRAG 쉽게 이해하기**: 일반 검색은 문서 조각만 찾지만, GraphRAG는 문서 속 개념과 관계(예: *논문 A가 방법 B를 개선*)를 그래프로 연결합니다. 그래서 "여러 논문에 걸친 공통점/상충점" 같은 종합 질문에 강합니다.
+
 ### Step 1: Bookshelf 생성
 
 ![06_discovery_app_bookshelf](../image/06_discovery_app_bookshelf.png)
 
 1. **Bookshelf** 패널에서 **+** 버튼을 클릭합니다.
 2. 이름을 `agentic-research`로 지정합니다.
-3. 프로바이더 선택이 나오면 기본값을 사용합니다. (문서를 읽고 인덱싱·검색하는 알고리즘)
+3. BookShelf 에서 사용할 기반 모델을 선택할 수 있습니다. Embedding 은 Copilot 기반의 모델이 선택되지만 답변에 대해서는 GitHub Copilot 이 제공하는 수많은 모델 중 하나를 선택해서 생성합니다.
 
-> 💡 문서 소스는 사용 사례에 따라 **Files, Folder, URL, Workspace** 중에서 선택할 수 있습니다.
 
-### Step 2: 문서 인덱싱
+### Step 2: 문서 소스 선택 및 완료
 
-1. 새 Bookshelf를 우클릭하고 **Ingest Documents**를 선택합니다.
-2. 소스 유형(Files, Folder, URL, Workspace)을 고르고 파일 2개 이상 또는 폴더를 선택합니다. (PDF, Markdown, Office 문서, 코드 등 텍스트 기반 형식)
-3. 인덱싱은 백그라운드에서 진행되며 진행률이 표시됩니다.
+![07_discovery_app_bookshelf_files](../image/07_discovery_app_bookshelf_files.png)
+
+1. Files 탭으로 이동해서 소스 유형(Files, Folder, URL, Workspace)을 고르고 여러 개의 파일들과 외부 인터넷 소스를 선택합니다. (PDF, Markdown, Office 문서, 코드 등 텍스트 기반 형식)
+2. 구성된 설정을 확인 후 생성합니다.
 
 > 💡 **샘플 문서 추천**: 본인 분야의 논문 PDF 2~3편, 또는 사내 기술 문서/SOP. 공개 자료가 필요하면 arXiv 논문 PDF를 사용하세요.
 
-> 🔖 Discovery는 **로컬 임베딩 모델**(`all-MiniLM-L6-v2` ONNX)을 포함합니다. API 키 없이 오프라인에서 시맨틱 검색이 가능하며, Azure OpenAI가 설정되어 있으면 더 높은 품질로 그것을 사용합니다.
+> 🔖 Discovery는 **로컬 임베딩 모델** 을 자체적으로 포함합니다. API 키 없이 오프라인에서 시맨틱 검색이 가능하며, Azure OpenAI가 설정되어 있으면 더 높은 품질로 그것을 사용합니다.
 
 ### Step 3: 확인
 
-인덱싱이 끝나면 문서 수와 **녹색 상태 점**이 표시됩니다. 이 상태가 되어야 다음 단계에서 Copilot이 문서를 검색할 수 있습니다.
+인덱싱이 끝나면 문서 수와 **녹색 상태 마크** 가 표시됩니다. 이 상태가 되어야 다음 단계에서 Copilot이 문서를 검색할 수 있습니다.
 
 ---
 
 ## 2.3 Copilot에게 내 문서 질문하기
 
-### Step 1: Bookshelf를 Copilot에 노출
+### Step 1: Bookshelf 를 Knowledgebase 로 Copilot 에 질문하기
 
-Bookshelf 패널에서 `agentic-research` **체크박스를 선택**합니다. (Copilot에 도구로 노출)
+![07_discovery_app_bookshelf_query](../image/07_discovery_app_bookshelf_query.png)
 
-### Step 2: 질문하기
+1. Discovery App 좌측의 New Session 을 클릭합니다.
+2. Discovery App 은 기본적으로 Bookshelf 에 대해 Indexing 을 하고 있기 때문에 내용을 참고할 수 있습니다.
+3. 채팅 인터페이스를 통해 Copilot 을 통해 Bookshelf 를 이용해봅니다.
 
-**Copilot Chat**을 엽니다. (Windows: `Ctrl+Alt+I`, 또는 채팅 아이콘) 인덱싱한 문서에서만 답할 수 있는 질문을 합니다.
+채팅 예시 : 
 
 ```
 agentic-research Bookshelf에 있는 문서들의 핵심 결론을 요약해줘. 출처도 함께 알려줘.
@@ -110,313 +112,120 @@ agentic-research Bookshelf에 있는 문서들의 핵심 결론을 요약해줘.
 
 Copilot이 Bookshelf를 검색하고 **문서로 연결되는 인용(citation)**과 함께 답변합니다. 인용이 보인다면 내 문서를 근거로 답했다는 증거입니다.
 
-> ⚠️ 체크박스를 해제하면 Copilot은 해당 Bookshelf를 사용할 수 없습니다. 답변이 일반 지식으로만 나온다면 체크 상태를 확인하세요.
+> ⚠️ Bookshelf 를 Agent 를 만들어서 작업을 일임하는 경우 Discovery Bookshelf 를 실행할 수 있는 Tool 을 포함시켜줘야합니다. Interactive Chat 의 경우 툴이 내장되어있어서 별도로 설정해줘야하는 부분은 없습니다.
 
 ---
 
 ## 2.4 Tool 연동하기
 
-**Tool**은 Copilot과 Agent가 호출할 수 있는 외부 기능(MCP 서버 등)입니다. **Tools** 패널에는 카탈로그에 등록된 플러그인이 나열되며, 상태에 따라 *Discovered*(발견됨) / *In scope*(사용 범위에 포함)로 표시됩니다.
 
-### Step 1: Tool 소스 추가
+**Tool**은 Copilot과 Agent가 호출할 수 있는 외부 기능(Skills, MCP 서버 등)입니다. **Agent Capabilities > Tools** 패널에는 카탈로그에 등록된 플러그인이 나열됩니다.
 
-![07_discovery_app_tools](../image/07_discovery_app_tools.png)
+### Step 1: Built-In Tool 확인 및 추가
 
-1. **Tools** 패널 상단의 **+** 버튼을 클릭합니다.
-2. 도구 소스 유형을 선택합니다.
+![08_discovery_app_tools](../image/08_discovery_app_tools.png)
 
-| 소스 유형 | 설명 |
-|-----------|------|
-| **MCP Server** | HTTP 엔드포인트 또는 로컬 stdio 명령으로 실행되는 MCP 서버 |
-| **Online Repository** | GitHub URL 또는 `owner/repo` 형식의 저장소 |
-| **Local Folder** | 내 PC의 폴더 |
+1. AI Capabilities 버튼을 클릭하고 Tools 를 선택합니다.
+2. Available 탭을 선택하면 기본적으로 제공되지만 활성화되지 않은 Tool 목록을 확인하실 수 있습니다. 기본적으로 GitHub Copilot 활용을 위한 Awesome-copilot Toolkit 이 제공됩니다.
+3. 사용 사례에 맞게 ... 버튼을 클릭해서 Tool 들을 Install 해보세요!
 
-3. 사용할 Tool 옆 체크 표시(In scope)를 확인합니다. 범위에 포함된 Tool만 Copilot과 Agent가 사용할 수 있습니다.
+> ⚠️ Discovery App 의 기능 사용을 위한 Tool 들은 기본적으로 App 에 내장되어 있으므로 별도로 설정하실 부분은 없습니다. GitHub Copilot 은 내장된 Tool 들을 이용해서 Discovery App 전체에 대해 작업을 수행할 수 있습니다.
 
-### Step 2: 과학 도구(Agent Plugin) 활성화
 
-**Agent Plugin Marketplace**는 과학 기관이 지원하는 무료 MCP 서버를 큐레이션해 제공합니다.
+### Step 2: Tool 추가
 
-| 분야 | 플러그인 |
-|------|---------|
-| **생물의학·생명과학** 🧬 | BioMCP (PubMed + 임상시험), RCSB PDB (단백질 구조), UniProt (단백질 서열), NCBI Entrez |
-| **물리과학·공학** ⚛️ | NASA PDS (행성 데이터), OPTIMADE (결정 구조·재료과학) |
-| **과학 문헌·검색** 📄 | arXiv, bioRxiv / medRxiv |
+![09_discovery_app_tools_new](../image/09_discovery_app_tools_new.png)
 
-VS Code 사용자 설정(`settings.json`)에 Marketplace URL을 추가합니다. (URL은 [Discovery 저장소](https://github.com/microsoft/discovery)에서 확인)
+1. Discovery App 에서 참조 가능한 외부 Tool 들을 연동할 수 있습니다.
 
-```jsonc
-"chat.plugins.marketplaces": [
-  // Agent Plugin Marketplace URL
-]
-```
+| 소스 유형 | 설명 | 권장 사례 |
+|-----------|------|-----|
+| **HTTP MCP Server** | 원격/네트워크 엔드포인트(URL)로 동작하는 MCP 서버(SSE). URL 과 필요 시 인증 헤더를 등록해 연결합니다. | 팀/조직이 공유하는 서버를 사용하는 경우. 인증 및 보안 매커니즘이 제공되는 경우.
+| **stdio MCP Server** | PC 에서 명령어로 프로세스를 실행하고 표준입출력(stdin/stdout)으로 통신하는 MCP 서버 | 네트워크 노출이 없고 로컬 파일/도구를 쓸 수 있는 런타임 환경.
+| **Skills Folder** | SKILL.md 를 포함한 로컬 폴더를 등록하는 방식입니다. | 원격지 서버 없이 파일만으로 기능을 확장하고 Git 기반 버전 관리가 용이한 경우.
 
-VS Code의 **Agent Plugins** 패널에서 **arXiv**를 찾아 토글을 켭니다. 시작/중지/재연결은 플러그인 호스트가 자동 처리합니다.
+
+**MCP(Model Context Protocol)란?** AI가 외부 도구·데이터를 호출하는 표준 규약입니다. USB처럼 한 번 연결하면 어떤 MCP 지원 클라이언트에서도 같은 도구를 쓸 수 있습니다. 예: arXiv MCP 서버를 등록하면 "최신 논문 찾아줘"가 실제 arXiv 검색으로 이어집니다.
 
 ### Step 3: 사용해보기
+
+1. New Session 을 열어 등록된 Tool 들을 활용할 수 있도록 질의를 수행합니다. AI Capabilities 에 등록된 Tool 은 Agent Session 이 사용 가능합니다.
 
 ```
 Find recent arXiv papers on diffusion models for protein design.
 ```
 
-> ⚠️ 대부분의 MCP 서버는 외부 API를 호출하므로 **질의 시 인터넷 연결**이 필요합니다. (Discovery 자체는 로컬 실행)
+> ⚠️ Remote MCP 서버를 연동하는 경우 인터넷 연결과 (종류에 따라) 보안 인증이 필요할 수 있습니다.
 
 ---
 
-## 2.5 Task로 연구 계획 세우기
-
-Task는 단순 체크리스트가 아니라, **명시적 의존성과 상태 머신을 가진 DAG**입니다. "지금 시작 가능한 작업은?", "막혀 있는 작업은?" 같은 질의를 기본 지원합니다.
-
-### Step 1: Task 만들기
-
-![08_discovery_app_tasks](../image/08_discovery_app_tasks.png)
-
-**Tasks** 패널의 **Create task...**를 선택하거나 Copilot Chat에서 요청합니다.
-
-```
-Use the tasks tool to plan a 5-step literature review on solid-state battery cathodes.
-Create a parent task and 5 dependent sub-tasks.
-```
-
-Task를 열면 상세 화면에서 다음 항목을 관리할 수 있습니다.
-
-| 영역 | 설명 |
-|------|------|
-| **Validation Requirements** | Task가 완료되었다고 판단할 검증 조건 |
-| **Subtasks** | 하위 Task와 진행률 (예: 0/4) |
-| **Dependencies** | `Blocked By`(선행 Task) / `Blocking`(후행 Task) |
-| **Key Details · State** | 상태, 우선순위, 부모 Task, 상태 변경 |
-| **Assignment** | 사용자 또는 Agent에게 할당 ([2.8](#28-task에-agent-할당하기) 참고) |
-| **Labels / Related Tasks** | 분류용 레이블, 관련 Task |
-
-### Step 2: 시작 가능한 작업 조회
-
-```
-What tasks are ready to work on right now?
-```
-
-모든 의존 Task가 `complete` 또는 `executionDone`이면 **ready**, 그렇지 않으면 **blocked**입니다.
-
-### 상태 값
-
-| 상태 | 의미 |
-|------|------|
-| `new` | 생성됨, 미시작 |
-| `executing` | 진행 중 |
-| `executionDone` | 작업 완료, 검증 대기 |
-| `complete` | 검증 완료 |
-| `onHold` | 의도적 보류 |
-| `failed` | 시도했으나 실패 |
-| `incomplete` | 시작했으나 완료하지 않음 |
-| `stale` | 오래 방치됨 |
-| `flaggedHuman` / `flaggedAi` | 사람/AI의 확인 필요 |
-| `removed` | 소프트 삭제 |
-
-> ⚠️ 상태 이름은 정확해야 합니다. `done`, `in-progress`, `closed`, `pending`은 **유효하지 않아** 거부됩니다.
-
-> 💡 **실습**: 이번 주 실제 업무 하나를 3단계 Task 그래프로 만들고, 가장 먼저 시작할 작업을 물어보세요.
-
----
-
-## 2.6 Purpose 정의하기
-
-**Purpose**는 Task를 정렬하는 선택적 목표(최종 상태)입니다. 프로젝트가 "무엇을 달성하면 성공인가"를 먼저 정의하면 Task와 Agent가 같은 방향으로 움직입니다.
-
-![09_discovery_app_purpose](../image/09_discovery_app_purpose.png)
-
-**Purpose** 패널의 *Define what success looks like to get started*를 선택하면 **Define Purpose** 화면이 열립니다.
-
-| 항목 | 설명 |
-|------|------|
-| **Purpose title** | 짧은 레이블 |
-| **Statement** | 성공했을 때의 모습 |
-| **Why this matters** | 이 목적이 중요한 이유 |
-| **Outcomes** | 달성 여부를 판단할 구체적 결과 목록 (`+ Add`) |
-| **Progress** | 준비된 Outcome 비율 |
-
-입력 내용은 입력을 멈춘 뒤 자동 저장됩니다. **Run Grade**로 Outcome 달성 여부를 평가하고, **Summary**와 **History**로 결과와 이력을 확인합니다.
-
-> 💡 Outcome은 "문헌 10편 이상 정리", "핵심 가설 3개 도출"처럼 **검증 가능한 문장**으로 작성하세요.
-
----
-
-## 2.7 Agent 만들고 활용하기
-
-**Agent**는 특정 역할과 사용할 Tool 범위가 정의된 작업 수행자입니다. Agent 정의는 `*.agent.md` 파일(YAML 머리말 + 지침)로 관리됩니다.
-
-### Step 1: 기본 제공 Agent 확인
-
-**Agents** 패널의 **Local Catalog**에서 사용 가능한 Agent를 확인합니다.
-
-| Agent | 역할 |
-|-------|------|
-| **batteries-included** | 파일 접근, Task 인식, Agent 오케스트레이션을 갖춘 범용 시작 Agent |
-| **project-setup-orchestrator** | 대화형 질문으로 프로젝트 셋업을 안내 |
-| **vision-orchestrator** | Vision Case 컨텍스트로 과학자의 분석을 코칭 |
-| **agentic-grader** | Purpose의 Outcome을 증거 기반으로 평가 |
-
-### Step 2: Agent 정의 확인 및 작성
+## 2.5 Agent 만들고 활용하기
 
 ![10_discovery_app_agent](../image/10_discovery_app_agent.png)
 
-Agent Customizations 화면(Agents, Skills, Instructions, Prompts, Hooks, MCP Servers, Plugins)에서 Agent를 열거나 새로 만듭니다. 아래는 Bookshelf를 검색해 요약하는 `research-agent` 예시입니다.
+**Microsoft Discovery Agent**는 Discovery 플랫폼에서 과학 연구 작업을 대신 수행할 수 있는 AI 어시스턴트입니다.
+자연어 지침으로 동작을 정의하며, 추론 루프 & 에이전트 팀 & 연구 도구 & 지식 베이스와 같은 과학 연구 기능과 결합하여 동작할 수 있습니다.
+Discovery App 에서 내부적으로 Agent 정의는 `*.agent.md` 파일(YAML 머리말 + 지침)로 관리됩니다.
+
+### Step 1: Agent 정의 확인 및 작성
+
+![11_discovery_app_agent_new](../image/11_discovery_app_agent_new.png)
+
+1. AI capabilities > Agent 탭을 클릭해서 Agent 화면으로 진입한 뒤 Create Agent 버튼을 클릭해서 에이전트 생성을 시작합니다.
+
+2. 에이전트 생성 시 식별할 수 있는 레이블과 함께 Prompt Instruction 을 기본으로 부여할 수 있습니다. AGENTS.md 파일 기반으로 동작하는 별도의 독립 에이전트입니다.
+
+3. Tools 에 에이전트가 갖고 동작할 수 있는 Tool 들을 정의할 수 있습니다. Bookshelf 기반 동작을 수행하기 위해서 Tool 들을 등록해줍니다.
+
+**Agent 정의 예시** (`literature-reviewer.agent.md`):
 
 ```markdown
 ---
-name: research-agent
-description: "search bookshelf and summarize findings"
-tools:
-  - "*"
-  - "discovery-app.discovery-app/bookshelf"
-  - "discovery-app.discovery-app/tasks"
-  - "discovery-app.discovery-app/toolCatalog"
-  - "discovery.tools.*"
+name: literature-reviewer
+description: 논문을 요약하고 근거를 정리하는 문헌 리뷰어
+tools: [bookshelf, arxiv]
 ---
-
-You are a research agent to perform task
+Bookshelf와 arXiv만 근거로 사용하고, 모든 주장에 출처를 표기하세요.
+결과는 "핵심 주장 / 근거 / 한계" 3개 항목으로 정리하세요.
 ```
-
-| 필드 | 설명 |
-|------|------|
-| `name` / `description` | Agent 이름과 설명 (할당 목록에 표시) |
-| `tools` | 사용할 수 있는 Tool 범위. Bookshelf, Tasks, Tool Catalog 등을 허용 |
-| 본문 | Agent의 역할과 행동 지침 (시스템 프롬프트) |
 
 > 💡 처음에는 `tools` 범위를 필요한 항목으로 좁히고, 동작을 확인한 뒤 넓혀가세요.
 
 ---
 
-## 2.8 Task에 Agent 할당하기
+## 2.6 Session에 Agent 할당하기
 
-2.5에서 만든 Task를 2.7의 Agent에게 맡겨 봅니다.
+Session 에서 수행할 작업을 Agent 에 맡길 수 있습니다.
 
-![11_discovery_app_task_agent](../image/11_discovery_app_task_agent.png)
+![12_discovery_app_session_agent](../image/12_discovery_app_session_agent.png)
 
 ### Step 1: Agent 할당
 
-1. **Tasks** 패널에서 Task를 열거나 항목의 Agent 실행 버튼을 선택합니다.
-2. **Select agent to assign** 목록에서 `research-agent`를 선택합니다.
-### Step 2: 수행 및 검증
+1. New Session 을 클릭한 뒤 신규 세션을 생성합니다.
+2. + 버튼을 누르고 Agent 를 클릭해서 이전에 생성한 에이전트 또는 기본 제공되는 Scientific Reasoning 에이전트를 선택합니다.
+3. 작업물을 위한 추가 프롬프트를 입력하고 세션을 시작합니다.
+4. Microsoft Discovery 는 비정형으로 쉽게 확장 가능한 세션을 구성할 수 있게 지원합니다. 프롬프트 기반으로 자유롭게 에이전트 세션을 실행합니다.
 
-1. Agent가 Bookshelf와 Tool을 사용해 Task를 수행하고, 진행에 따라 Task 상태가 갱신됩니다.
-2. 완료 후 Task의 **Validation Requirements**와 Purpose의 **Outcome**을 기준으로 결과를 검증합니다.
-
-### 전체 연결 구조
-
-| 요소 | 연결 방식 |
-|------|----------|
-| **Purpose** | 달성할 최종 상태를 정의 |
-| **Task** | Purpose를 향한 작업 단위와 의존성 |
-| **Agent** | Task를 수행하는 주체 |
-| **Tool / Bookshelf** | Agent가 사용하는 도구와 지식 |
+```
+생성된 에이전트는 일반적인 프롬프트를 정의하고, Session 내 프롬프트에 개별 작업에 대한 디테일을 부여하는 것이 여러 사용 사례를 효율적으로 커버할 수 있는 방법이 됩니다.
+사용 사례에 맞게 재사용 가능하도록 에이전트를 설계하고, 세션을 관리하세요!
+```
 
 ---
 
-## 2.9 Discovery Engine 실행
 
-![12_discovery_app_engine](../image/12_discovery_app_engine.png)
+## 2.7 체크리스트
 
-**Discovery Engine**은 Bookshelf, Agent, Tool을 사용해 다단계 작업을 자율적으로 진행하는 장기 실행 에이전트입니다. 논문 정리뿐 아니라 복잡한 장기 Task와 실험에도 실행해 볼 수 있습니다.
-
-### 자율성 수준(Policy)
-
-| 수준 | 의미 |
-|------|------|
-| **Full** | 허용된 도구를 확인 없이 사용 |
-| **Supervised** | 각 도구 호출을 제안하고 **사용자 승인을 기다림** — 첫 실행에 권장 |
-| **Locked** | 엄격한 화이트리스트의 도구만 사용 |
-
-### Step 1: Engine 정의
-
-`.discovery/config.json`의 `cognition.engines`에 추가합니다. (기존 내용이 있다면 병합)
-
-```jsonc
-{
-  "cognition": {
-    "engines": [
-      {
-        "definitionId": "research-sweep",
-        "displayName": "Research Sweep",
-        "adapterKind": "copilot-cli",
-        "systemPrompt": "Search bookshelves, synthesize findings, produce a summary.",
-        "policy": { "level": "Supervised" }
-      }
-    ]
-  }
-}
-```
-
-### Step 2: 시작
-
-둘 중 하나를 사용합니다.
-
-- **Command Palette** (`Ctrl+Shift+P`) → `Microsoft Discovery: Start Engine` → `research-sweep`
-- **Copilot Chat**: `Start the research-sweep engine and analyze my agentic-research shelf.`
-
-Supervised 모드에서는 각 작업마다 승인/거부 대화상자가 나타납니다. **Engines** 패널에서 언제든 일시정지·재개·중지할 수 있습니다.
-
-> ⚠️ 외부 시스템을 변경하는 도구에 대해 새 Engine을 `Full` 모드로 실행하지 마세요. 프롬프트와 도구를 신뢰할 수 있을 때까지 `Supervised`를 사용합니다.
-
----
-
-## 2.10 Notebook에 결과 기록하기
-
-Notebook은 연구 **내용**(발견, 결정, 가설, 정리)이 저장되는 곳입니다.
-
-| 형식 | 사용 시점 | 형태 |
-|------|----------|------|
-| **Jupyter** | 개인 실험 일지, 메모와 실행 셀 혼합 | 노트북 파일 (Finding, Decision, Hypothesis 등 셀 유형) |
-| **Wiki** | 팀 공유 지식 | `decisions.md`, `findings.md`, `notes.md` 등 `.md` 폴더 |
-| **Brief** | 진행에 따라 자동 갱신되는 요약 | `brief.md` (시스템이 제안, 사용자가 수락/거절) |
-
-### Step 1: 생성
-
-- **Copilot Chat**: `Create a wiki notebook called Catalyst Study.`
-- **사이드바**: **Notebooks** 패널 → **+** → 형식 선택 → 이름 입력
-
-### Step 2: 내용 추가
-
-- 파일/노트북 편집기에 직접 작성
-- Bookshelf 검색 결과 고정(pin)
-- Chat에서: `Save this to my notebook: [내용]`
-- 노트북의 sources 폴더에 파일 추가 (다음 세션에서 인식)
-
-### Step 3: 발행
-
-```
-Render my Catalyst Study notebook as LaTeX.
-```
-
-발행 형식은 Wiki 페이지, LaTeX, PowerPoint 개요를 지원합니다.
-
----
-
-## 2.11 체크리스트
-
-- [ ] Bookshelf를 만들고 문서 2개 이상을 인덱싱했다
+- [ ] Discovery 사이드바의 주요 패널(Bookshelf, Tools, Agents 등)과 UI 규칙을 확인했다
+- [ ] Bookshelf를 만들고 문서 2개 이상을 인덱싱했다 (녹색 상태 확인)
 - [ ] Copilot이 **인용이 포함된** 답변을 반환하는 것을 확인했다
-- [ ] 과학 도구(예: arXiv) 하나를 활성화해 질의했다
-- [ ] 부모/하위 Task와 의존성이 있는 Task 그래프를 만들었다
-- [ ] Purpose의 Statement와 Outcome을 정의했다
-- [ ] Agent 정의를 확인하고 Task에 Agent를 할당했다
-- [ ] Supervised 모드로 Engine을 실행하고 작업을 승인/거부해 보았다
-- [ ] Notebook을 만들고 결과를 저장했다
-
-### 🎉 정리
-
-| # | 핵심 교훈 |
-|---|----------|
-| 1 | **로컬 우선** — 데이터, 인덱스, Task, Notebook이 모두 내 PC에 있고 버전 관리가 가능합니다 |
-| 2 | **인용 기반 답변** — Bookshelf로 내 문서를 근거로 한 답을 얻습니다 |
-| 3 | **Supervised로 시작** — Engine은 신뢰가 쌓일 때까지 승인 모드로 실행합니다 |
-| 4 | **Purpose → Task → Agent** — 목표를 정의하고 작업으로 나눈 뒤 Agent에게 맡깁니다 |
+- [ ] Tool(예: arXiv MCP 서버)을 추가·활성화해 Session에서 질의했다
+- [ ] Agent를 만들고 필요한 Tool 범위(예: Bookshelf)를 지정했다
+- [ ] 새 Session에 Agent를 할당해 작업을 실행했다
 
 ---
 
 ## 참고 자료
 
-- [Discovery App Quick Start](https://github.com/microsoft/discovery/blob/main/docs/discovery-app/quickstart.md)
 - [Bookshelf and Knowledge Bases](https://learn.microsoft.com/azure/microsoft-discovery/concept-bookshelf-knowledge-bases)
-- [Discovery Engine overview](https://learn.microsoft.com/azure/microsoft-discovery/concept-discovery-engine)
-- [Tasks and investigations](https://learn.microsoft.com/azure/microsoft-discovery/concept-tasks-investigations)
 - [Microsoft Discovery 공식 문서](https://learn.microsoft.com/en-us/azure/microsoft-discovery/)

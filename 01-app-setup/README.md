@@ -23,6 +23,20 @@ Microsoft Discovery는 과학·엔지니어링 R&D를 위한 AI 기반 플랫폼
 | **필요 자원** | GitHub Copilot 구독 | Azure 구독, Supercomputer, Workspace, Project 등 |
 | **데이터 위치** | 내 PC (`.discovery/` 폴더) | Azure 리소스 |
 
+**언제 무엇을 쓰나요?**
+
+- *Discovery App*: 내 PC에서 논문 PDF를 정리하고, 연구 아이디어를 Copilot과 빠르게 탐색해 보고 싶을 때 (예: 관심 분야 논문 3편 요약, 문헌 조사)
+- *Discovery (Azure)*: 팀이 슈퍼컴퓨터 등 대규모 연산 자원과 공유 데이터를 함께 쓰는 R&D 운영 환경이 필요할 때
+
+**Discovery App의 핵심 구성요소** (섹션 2에서 실습합니다)
+
+| 구성요소 | 한 줄 설명 | 예시 |
+|----------|-----------|------|
+| **Project / Workspace** | 연구 한 건을 담는 폴더. 설정과 상태가 `.discovery/`에 저장됩니다 | `protein-design` 폴더 하나 = 프로젝트 하나 |
+| **Bookshelf** | 내 문서를 인덱싱한 지식 베이스 | 논문 PDF에 대해 출처와 함께 질문 |
+| **Tools** | Copilot이 호출하는 외부 기능(MCP 서버, Skills) | arXiv 검색 |
+| **Agents** | 역할과 지침이 정의된 작업 수행자 | "문헌 리뷰어" 에이전트 |
+
 > 본 워크샵은 **Microsoft Discovery App**을 다룹니다. Azure 기반 서비스 배포는 [Microsoft Learn 퀵스타트](https://learn.microsoft.com/en-us/azure/microsoft-discovery/quickstart-infrastructure)를 참고하세요.
 
 ---
@@ -102,7 +116,7 @@ Microsoft Discovery App 화면에서 New Project 버튼을 클릭하면 Workspac
 
 ![02_discovery_app_project](../image/02_discovery_app_project.png)
 
-새로 폴더를 만들거나 기존 폴더를 선택해서 Discovery Project 를 시작합니다.
+새로 폴더를 만들거나 기존 폴더를 선택해서 Discovery Project 를 시작합니다. 예를 들어 `agentic-research` 같은 이름으로 연구 주제별 폴더를 만들면, 이후 Bookshelf·Agent 설정이 해당 폴더에 함께 저장되어 관리하기 쉽습니다.
 
 ### Step 2: Project 설정
 
@@ -110,7 +124,9 @@ Microsoft Discovery App 화면에서 New Project 버튼을 클릭하면 Workspac
 
 ![03_discovery_app_setup](../image/03_discovery_app_setup.png)
 
-Microsoft Discovery 는 코드 기반 환경 설정을 제공합니다. 가장 쉽게 시작하는 방법은 GitHub Copilot 과 같은 코딩 에이전트 기반으로 환경 셋업을 시작하는 것입니다.
+Microsoft Discovery App 은 GitHub Copilot 기반의 작업 클라이언트를 제공합니다. Agent 기반의 연구 경험을 위해 GitHub Copilot 을 연동하여 시작하시는 것을 권장합니다.
+
+> GitHub Copilot 은 GitHub 에서 제공하는 Coding Agent 로 Claude, GPT, Gemini, MAI 등 잘 알려진 프론티어 모델들을 개발자 친화적인 방식으로 사용할 수 있게 제공하는 툴입니다! GitHub 기반으로 간편하게 시작할 수 있으면서도 Enterprise 레벨의 규제 준수 및 확장성을 제공합니다.
 
 ### Step 3: GitHub 계정으로 로그인
 
@@ -122,13 +138,6 @@ Microsoft Discovery 는 코드 기반 환경 설정을 제공합니다. 가장 �
 
 > ⚠️ 로그인이 되지 않으면 해당 계정의 **Copilot 구독이 활성 상태**인지 먼저 확인하세요. (조직에서 할당받은 경우 조직 정책에서 Copilot 사용이 허용되어야 합니다.)
 
-### Step 4: GitHub Copilot 기반 프로젝트 셋업
-
-![05_discovery_app_interactive_setup](../image/05_discovery_app_interactive_setup.png)
-
-GitHub Copilot 기반의 Setup 을 진행하게되면 우측의 채팅 패널에서 기본 환경 설정을 진행합니다.
-
-기본 설정대로 GitHub Copilot 이 작업을 마무리하게 만듭니다.
 
 ---
 
@@ -139,7 +148,7 @@ GitHub Copilot 기반의 Setup 을 진행하게되면 우측의 채팅 패널에
 - [ ] GitHub 계정으로 Discovery에 로그인했다
 - [ ] Discovery App을 실행했다
 - [ ] 새 Project를 만들고 Workspace 경로에 폴더가 생성되었다
-- [ ] GitHub Copilot 기반 프로젝트 셋업(채팅 패널)을 완료했다
+- [ ] Project 설정 화면에서 GitHub Copilot 연동으로 시작할 준비를 마쳤다
 
 ✅ 모두 완료했다면 [섹션 2: Microsoft Discovery App 사용해보기](../02-app-hands-on/)로 이동하세요.
 
